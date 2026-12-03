@@ -6,7 +6,7 @@ use std::time::Duration;
 use gst::glib;
 use gst::prelude::*;
 use s2_sdk::error::{
-    AppendError, AppendSessionError, ProducerError, ReadError, ReadSessionError, RequestError,
+    AppendSessionError, ReadError, ReadSessionError, RequestError, ServerError, ValidationError,
 };
 use s2_sdk::types::{
     AccountEndpoint, AppendRetryPolicy, BasinEndpoint, BasinName, Compression, FencingToken,
@@ -256,7 +256,7 @@ impl ConnectionSettings {
         })?;
         let token = load_access_token(self.access_token_file.as_deref())?;
         let retry = RetryConfig::new()
-            .with_max_attempts(attempts)
+            .with_max_attempts(attempts.get())
             .with_min_base_delay(Duration::from_nanos(self.retry_min_delay))
             .with_max_base_delay(Duration::from_nanos(self.retry_max_delay))
             .with_append_retry_policy(append_policy);
@@ -420,13 +420,23 @@ pub(crate) fn sanitized_error<E: SanitizedS2Error>(error: &E) -> String {
     error.sanitized_message()
 }
 
+impl SanitizedS2Error for ServerError {
+    fn sanitized_message(&self) -> String {
+        format!("S2 server error HTTP {}", self.status.as_u16())
+    }
+}
+
+impl SanitizedS2Error for ValidationError {
+    fn sanitized_message(&self) -> String {
+        "S2 rejected an invalid request or configuration".to_owned()
+    }
+}
+
 impl SanitizedS2Error for RequestError {
     fn sanitized_message(&self) -> String {
         match self {
-            Self::Client(_) => "S2 client operation failed".to_owned(),
-            Self::MalformedAccessToken(_) => "S2 access token is malformed".to_owned(),
-            Self::Validation(_) => "S2 rejected an invalid request".to_owned(),
-            Self::Server(response) => format!("S2 server error code {}", response.code),
+            Self::Server(error) => error.sanitized_message(),
+            Self::Validation(error) => error.sanitized_message(),
             _ => "S2 request failed".to_owned(),
         }
     }
@@ -435,13 +445,8 @@ impl SanitizedS2Error for RequestError {
 impl SanitizedS2Error for ReadError {
     fn sanitized_message(&self) -> String {
         match self {
-            Self::Request(error) => error.sanitized_message(),
-            Self::ReadUnwritten(position) => {
-                format!(
-                    "S2 read started beyond the current tail at sequence {}",
-                    position.seq_num
-                )
-            }
+            Self::Server(error) => error.sanitized_message(),
+            Self::Validation(error) => error.sanitized_message(),
             _ => "S2 read failed".to_owned(),
         }
     }
@@ -450,19 +455,14 @@ impl SanitizedS2Error for ReadError {
 impl SanitizedS2Error for ReadSessionError {
     fn sanitized_message(&self) -> String {
         match self {
-            Self::Read(error) => error.sanitized_message(),
-            Self::HeartbeatTimeout => "S2 read session heartbeat timed out".to_owned(),
+            Self::Server(error) => error.sanitized_message(),
+            Self::Validation(error) => error.sanitized_message(),
+            Self::ReadUnwritten(error) => format!(
+                "S2 read started beyond the current tail at sequence {}",
+                error.tail.seq_num
+            ),
+            Self::Timeout(_) => "S2 read session timed out".to_owned(),
             _ => "S2 read session failed".to_owned(),
-        }
-    }
-}
-
-impl SanitizedS2Error for AppendError {
-    fn sanitized_message(&self) -> String {
-        match self {
-            Self::Request(error) => error.sanitized_message(),
-            Self::ConditionFailed(_) => "S2 append condition failed".to_owned(),
-            _ => "S2 append failed".to_owned(),
         }
     }
 }
@@ -470,28 +470,15 @@ impl SanitizedS2Error for AppendError {
 impl SanitizedS2Error for AppendSessionError {
     fn sanitized_message(&self) -> String {
         match self {
-            Self::Append(error) => error.sanitized_message(),
-            Self::AckTimeout => "S2 append acknowledgement timed out".to_owned(),
-            Self::ServerDisconnected => "S2 append server disconnected".to_owned(),
-            Self::StreamClosedEarly => "S2 append response stream closed early".to_owned(),
-            Self::SessionClosed => "S2 append session was already closed".to_owned(),
-            Self::SessionClosing => "S2 append session is closing".to_owned(),
-            Self::SessionDropped => "S2 append session was dropped".to_owned(),
-            Self::InvalidAck(_) => "S2 append acknowledgement was invalid".to_owned(),
+            Self::Server(error) => error.sanitized_message(),
+            Self::Validation(error) => error.sanitized_message(),
+            Self::SeqNumMismatch(_) | Self::FencingTokenMismatch(_) => {
+                "S2 append condition failed".to_owned()
+            }
+            Self::IndefiniteAppend(_) => "S2 append outcome is unknown".to_owned(),
+            Self::Timeout(_) => "S2 append session timed out".to_owned(),
+            Self::SessionClosed(_) => "S2 append session was closed".to_owned(),
             _ => "S2 append session failed".to_owned(),
-        }
-    }
-}
-
-impl SanitizedS2Error for ProducerError {
-    fn sanitized_message(&self) -> String {
-        match self {
-            Self::Append(error) => error.sanitized_message(),
-            Self::Validation(_) => "S2 producer input was invalid".to_owned(),
-            Self::ProducerClosed => "S2 producer was already closed".to_owned(),
-            Self::ProducerClosing => "S2 producer is closing".to_owned(),
-            Self::ProducerDropped => "S2 producer was dropped".to_owned(),
-            _ => "S2 producer failed".to_owned(),
         }
     }
 }
@@ -540,8 +527,11 @@ mod tests {
     #[test]
     fn sanitized_sdk_errors_never_include_sensitive_external_text() {
         let sentinel = "SENTINEL_RAW_SECRET";
-        let malformed = RequestError::MalformedAccessToken(sentinel.to_owned());
+        let malformed = ValidationError::new(sentinel);
+        let server = ServerError::new("400".parse().expect("valid HTTP status"), sentinel)
+            .with_code(sentinel);
         assert!(!sanitized_error(&malformed).contains(sentinel));
+        assert!(!sanitized_error(&server).contains(sentinel));
     }
 
     #[test]

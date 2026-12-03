@@ -2,16 +2,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
-use futures_util::StreamExt;
 use gst::glib;
 use gst::prelude::*;
 use gst::subclass::prelude::*;
 use gst_base::prelude::*;
 use gst_base::subclass::base_src::CreateSuccess;
 use gst_base::subclass::prelude::*;
-use s2_sdk::types::{
-    AppendRetryPolicy, ReadFrom, ReadInput, ReadSessionConfig, ReadStart, SequencedRecord,
-};
+use s2_sdk::read_session::ReadSessionConfig;
+use s2_sdk::types::{AppendRetryPolicy, ReadInput, ReadStart, SequencedRecord};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::{ConnectionSettings, ValidatedConnection, sanitized_error};
@@ -61,7 +59,7 @@ impl Default for Settings {
 #[derive(Clone)]
 struct WorkerConfig {
     connection: ValidatedConnection,
-    start: ReadStart,
+    input: ReadInput,
     ignore_command_records: bool,
 }
 
@@ -198,7 +196,7 @@ impl ObjectImpl for S2Src {
                     .build(),
                 glib::ParamSpecBoolean::builder("ignore-command-records")
                     .nick("Ignore Command Records")
-                    .blurb("Ask S2 to omit command records")
+                    .blurb("Omit command records from the source output")
                     .mutable_ready()
                     .build(),
             ]);
@@ -312,10 +310,9 @@ impl BaseSrcImpl for S2Src {
             .connection
             .validate(AppendRetryPolicy::NoSideEffects)
             .map_err(Self::settings_error)?;
-        let start = configured_start(&settings);
         let config = WorkerConfig {
             connection,
-            start,
+            input: configured_input(&settings),
             ignore_command_records: settings.ignore_command_records,
         };
         if let Some(caps) = settings.caps.as_ref() {
@@ -378,7 +375,7 @@ impl BaseSrcImpl for S2Src {
                 .transpose()?;
             let replacement = spawn_worker_with_start(
                 config,
-                resume.map(ReadFrom::SeqNum),
+                resume.map(ReadStart::SeqNum),
                 self.obj().downgrade(),
             )
             .map_err(Self::settings_error)?;
@@ -513,16 +510,14 @@ fn commit_delivered_cursor(
     Ok(())
 }
 
-fn configured_start(settings: &Settings) -> ReadStart {
-    let from = match settings.start_mode {
-        StartMode::Earliest => ReadFrom::SeqNum(0),
-        StartMode::Sequence => ReadFrom::SeqNum(settings.start_seq_num),
-        StartMode::Timestamp => ReadFrom::Timestamp(settings.start_timestamp),
-        StartMode::TailOffset => ReadFrom::TailOffset(settings.tail_offset),
+fn configured_input(settings: &Settings) -> ReadInput {
+    let start = match settings.start_mode {
+        StartMode::Earliest => ReadStart::SeqNum(0),
+        StartMode::Sequence => ReadStart::SeqNum(settings.start_seq_num),
+        StartMode::Timestamp => ReadStart::Timestamp(settings.start_timestamp),
+        StartMode::TailOffset => ReadStart::TailOffset(settings.tail_offset),
     };
-    ReadStart::new()
-        .with_from(from)
-        .with_clamp_to_tail(settings.clamp_to_tail)
+    ReadInput::new(start).with_clamp(settings.clamp_to_tail)
 }
 
 fn spawn_worker(
@@ -534,7 +529,7 @@ fn spawn_worker(
 
 fn spawn_worker_with_start(
     config: &WorkerConfig,
-    start_override: Option<ReadFrom>,
+    start_override: Option<ReadStart>,
     weak: glib::WeakRef<super::S2Src>,
 ) -> Result<Worker, String> {
     let runtime = runtime::runtime()?;
@@ -547,13 +542,18 @@ fn spawn_worker_with_start(
     let worker_failure = Arc::clone(&failure);
     let worker_posted = Arc::clone(&error_posted);
     let handle = runtime.spawn(async move {
-        let input = ReadInput::new()
-            .with_start(match start_override {
-                Some(from) => ReadStart::new().with_from(from),
-                None => worker_config.start,
-            })
-            .with_ignore_command_records(worker_config.ignore_command_records);
-        let result = read_worker(worker_config.connection, input, sender, &worker_cancel).await;
+        let input = match start_override {
+            Some(start) => ReadInput::new(start),
+            None => worker_config.input,
+        };
+        let result = read_worker(
+            worker_config.connection,
+            input,
+            worker_config.ignore_command_records,
+            sender,
+            &worker_cancel,
+        )
+        .await;
         if let Err(detail) = result {
             *worker_failure
                 .lock()
@@ -581,26 +581,24 @@ fn spawn_worker_with_start(
 async fn read_worker(
     connection: ValidatedConnection,
     input: ReadInput,
+    ignore_command_records: bool,
     sender: tokio::sync::mpsc::Sender<SequencedRecord>,
     cancel: &CancellationToken,
 ) -> Result<(), String> {
     let s2 = s2_sdk::S2::new(connection.s2).map_err(|error| sanitized_error(&error))?;
     let stream = s2.basin(connection.basin).stream(connection.stream);
-    if !input.start.clamp_to_tail {
+    if !input.clamp() {
         let tail = tokio::select! {
             () = cancel.cancelled() => return Ok(()),
             result = stream.check_tail() => {
                 result.map_err(|error| sanitized_error(&error))?
             }
         };
-        validate_start_against_tail(input.start.from, tail.seq_num, tail.timestamp)?;
+        validate_start_against_tail(input.start(), tail.seq_num, tail.timestamp)?;
     }
-    let mut session = tokio::select! {
-        () = cancel.cancelled() => return Ok(()),
-        result = stream.read_session(input, ReadSessionConfig::new()) => {
-            result.map_err(|error| sanitized_error(&error))?
-        }
-    };
+    let mut session = stream
+        .read_batch_session(input, ReadSessionConfig::new())
+        .map_err(|error| sanitized_error(&error))?;
     loop {
         let batch = tokio::select! {
             () = cancel.cancelled() => return Ok(()),
@@ -611,6 +609,9 @@ async fn read_worker(
         };
         let batch = batch.map_err(|error| sanitized_error(&error))?;
         for record in batch.records {
+            if ignore_command_records && record.is_command_record() {
+                continue;
+            }
             tokio::select! {
                 () = cancel.cancelled() => return Ok(()),
                 result = sender.send(record) => {
@@ -624,15 +625,15 @@ async fn read_worker(
 }
 
 fn validate_start_against_tail(
-    start: ReadFrom,
+    start: ReadStart,
     tail_seq_num: u64,
     tail_timestamp: u64,
 ) -> Result<(), String> {
     match start {
-        ReadFrom::SeqNum(seq_num) if seq_num > tail_seq_num => Err(format!(
+        ReadStart::SeqNum(seq_num) if seq_num > tail_seq_num => Err(format!(
             "S2 read start sequence {seq_num} is beyond current tail {tail_seq_num}"
         )),
-        ReadFrom::Timestamp(timestamp) if timestamp > tail_timestamp => Err(format!(
+        ReadStart::Timestamp(timestamp) if timestamp > tail_timestamp => Err(format!(
             "S2 read start timestamp {timestamp} is beyond current tail timestamp {tail_timestamp}"
         )),
         _ => Ok(()),
@@ -657,21 +658,13 @@ fn stop_worker(mut worker: Worker) -> Result<(), gst::ErrorMessage> {
 mod tests {
     use super::*;
 
-    fn parts(from: ReadFrom) -> (&'static str, u64) {
-        match from {
-            ReadFrom::SeqNum(value) => ("sequence", value),
-            ReadFrom::Timestamp(value) => ("timestamp", value),
-            ReadFrom::TailOffset(value) => ("tail-offset", value),
-        }
-    }
-
     #[test]
     fn configured_start_maps_every_public_mode() {
         let cases = [
-            (StartMode::Earliest, ReadFrom::SeqNum(0)),
-            (StartMode::Sequence, ReadFrom::SeqNum(7)),
-            (StartMode::Timestamp, ReadFrom::Timestamp(11)),
-            (StartMode::TailOffset, ReadFrom::TailOffset(13)),
+            (StartMode::Earliest, ReadStart::SeqNum(0)),
+            (StartMode::Sequence, ReadStart::SeqNum(7)),
+            (StartMode::Timestamp, ReadStart::Timestamp(11)),
+            (StartMode::TailOffset, ReadStart::TailOffset(13)),
         ];
         for (mode, expected) in cases {
             let settings = Settings {
@@ -682,9 +675,9 @@ mod tests {
                 clamp_to_tail: true,
                 ..Settings::default()
             };
-            let start = configured_start(&settings);
-            assert!(start.clamp_to_tail);
-            assert_eq!(parts(start.from), parts(expected));
+            let input = configured_input(&settings);
+            assert!(input.clamp());
+            assert_eq!(input.start(), expected);
         }
     }
 
@@ -741,15 +734,15 @@ mod tests {
 
     #[test]
     fn unclamped_start_preflight_rejects_unwritten_positions() {
-        validate_start_against_tail(ReadFrom::SeqNum(8), 7, 11)
+        validate_start_against_tail(ReadStart::SeqNum(8), 7, 11)
             .expect_err("an unwritten sequence must fail");
-        validate_start_against_tail(ReadFrom::Timestamp(12), 7, 11)
+        validate_start_against_tail(ReadStart::Timestamp(12), 7, 11)
             .expect_err("an unwritten timestamp must fail");
-        validate_start_against_tail(ReadFrom::SeqNum(7), 7, 11)
+        validate_start_against_tail(ReadStart::SeqNum(7), 7, 11)
             .expect("the current tail is a valid starting position");
-        validate_start_against_tail(ReadFrom::Timestamp(11), 7, 11)
+        validate_start_against_tail(ReadStart::Timestamp(11), 7, 11)
             .expect("the current tail timestamp is a valid starting position");
-        validate_start_against_tail(ReadFrom::TailOffset(u64::MAX), 7, 11)
+        validate_start_against_tail(ReadStart::TailOffset(u64::MAX), 7, 11)
             .expect("tail offsets are relative and cannot be unwritten");
     }
 }
