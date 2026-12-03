@@ -115,18 +115,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "async-compression"
-version = "0.4.42"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e79b3f8a79cccc2898f31920fc69f304859b3bd567490f75ebf51ae1c792a9ac"
-dependencies = [
- "compression-codecs",
- "compression-core",
- "pin-project-lite",
- "tokio",
-]
-
-[[package]]
 name = "async-nats"
 version = "0.53.0"
 source = "git+https://github.com/nats-io/nats.rs?rev=02b7321afb10507a58d55127ef0aa73b072a4f48#02b7321afb10507a58d55127ef0aa73b072a4f48"
@@ -638,25 +626,6 @@ dependencies = [
  "static_assertions",
  "zmij",
 ]
-
-[[package]]
-name = "compression-codecs"
-version = "0.4.38"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce2548391e9c1929c21bf6aa2680af86fe4c1b33e6cea9ac1cfeec0bd11218cf"
-dependencies = [
- "compression-core",
- "flate2",
- "memchr",
- "zstd 0.13.4",
- "zstd-safe 7.4.0",
-]
-
-[[package]]
-name = "compression-core"
-version = "0.4.32"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc14f565cf027a105f7a44ccf9e5b424348421a1d8952a8fc9d499d313107789"
 
 [[package]]
 name = "core-foundation"
@@ -2175,6 +2144,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
+name = "jiff"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.3",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3569,18 +3573,18 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "s2-api"
-version = "0.47.0"
+version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93c477aa0985186ce42ab2ce8a90dce0e0b20a9dd48b82188083a8ed47909aef"
+checksum = "afa87d2beaa08bff398085be0ac7791d245f2ed7720f97d8463b1b1629ab591c"
 dependencies = [
  "base64ct",
  "bytes",
- "compact_str",
  "flate2",
  "futures-core",
  "futures-util",
  "http",
  "itertools 0.15.0",
+ "jiff",
  "mime",
  "prost",
  "s2-common",
@@ -3588,41 +3592,40 @@ dependencies = [
  "serde_json",
  "strum",
  "thiserror",
- "time",
  "tokio-util",
- "zstd 0.14.3",
+ "zstd",
 ]
 
 [[package]]
 name = "s2-common"
-version = "0.47.0"
+version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06dbec9a765bb6aa6d3f1729dea9b892ebb2f3cb5e91f490265917209d93a4c9"
+checksum = "83ee51596599072bf98025fe3af52dec7b000c0db18be9f08e9530606e48eb65"
 dependencies = [
  "base64ct",
  "bytes",
  "compact_str",
  "enumset",
  "http",
+ "jiff",
  "rand",
  "secrecy",
  "serde",
  "strum",
  "thiserror",
- "time",
 ]
 
 [[package]]
 name = "s2-sdk"
-version = "0.47.0"
+version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b5a82440d163641a97d288c2737afd5651d214faa245931afb31efa2c0f2e06"
+checksum = "22116650a151d4aac4e7bc894186bea441a0b278784420fa498dff0022bf3a86"
 dependencies = [
- "async-compression",
  "async-stream",
  "async-trait",
+ "base64ct",
  "bytes",
- "compact_str",
+ "flate2",
  "futures-core",
  "futures-util",
  "h2",
@@ -3632,6 +3635,7 @@ dependencies = [
  "hyper",
  "hyper-rustls",
  "hyper-util",
+ "jiff",
  "pin-project-lite",
  "prost",
  "rand",
@@ -3643,21 +3647,20 @@ dependencies = [
  "serde_json",
  "serde_urlencoded",
  "thiserror",
- "time",
  "tokio",
- "tokio-muxt",
- "tokio-stream",
  "tokio-util",
+ "tower-service",
  "tracing",
  "urlencoding",
  "uuid",
+ "zstd",
 ]
 
 [[package]]
 name = "s2-testcontainers"
-version = "0.47.0"
+version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee34e3d65cc9136d0099ee3fa915cd2bbdf3465140b3aae4d83532d9afaa7f1b"
+checksum = "68ba9a0599f0efd65cb5ed3d91363d779676b72cad718337640f9b0c985ab6a1"
 dependencies = [
  "reqwest",
  "s2-sdk",
@@ -4286,16 +4289,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tokio-muxt"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a08b20f8324114e2639a1a251692cc8a4154aa311bee55a83bdc82826b09a3b1"
-dependencies = [
- "pin-project",
- "tokio",
-]
-
-[[package]]
 name = "tokio-rustls"
 version = "0.26.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4822,9 +4815,9 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 
 [[package]]
 name = "uuid"
-version = "1.24.0"
+version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf3923a6f5c4c6382e0b653c4117f48d631ea17f38ed86e2a828e6f7412f5239"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
  "getrandom 0.4.3",
  "js-sys",
@@ -5302,29 +5295,11 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zstd"
-version = "0.13.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdb02c3132d251ab1606e9fc913a7da6c6ed08cc263df15edf082e1dc497d157"
-dependencies = [
- "zstd-safe 7.4.0",
-]
-
-[[package]]
-name = "zstd"
 version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db3ae9bf90af6e40197bef767eeefc46ad6397420fe873830bd85e5fbbfb3c70"
 dependencies = [
- "zstd-safe 8.2.0",
-]
-
-[[package]]
-name = "zstd-safe"
-version = "7.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c8ea04668f5de8d8d51051714ba560c9536519cadcdb8829bba4fe2ad159b03"
-dependencies = [
- "zstd-sys",
+ "zstd-safe",
 ]
 
 [[package]]
