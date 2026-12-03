@@ -206,7 +206,7 @@ should be limited to controlled test networks.
 | `start-timestamp` | `0` | Record timestamp, `0..=u64::MAX` | `NULL`/`READY` | Used only by `start-mode=timestamp`. Service-assigned timestamps are Unix-epoch milliseconds, but user-specified stream timestamps are passed through as-is |
 | `tail-offset` | `0` | Records before tail, `0..=u64::MAX` | `NULL`/`READY` | Used only by `start-mode=tail-offset`; zero starts at the current tail |
 | `clamp-to-tail` | `false` | Boolean | `NULL`/`READY` | When `true`, asks S2 to clamp an unwritten start position to the current tail. When `false`, a sequence or timestamp beyond the current tail makes the read fail before records are emitted |
-| `ignore-command-records` | `false` | Boolean | `NULL`/`READY` | Asks S2 to omit command records from the read session |
+| `ignore-command-records` | `false` | Boolean | `NULL`/`READY` | Omits command records from the source output |
 
 Only the field selected by `start-mode` affects a new read session; the other
 three stored start values are ignored. A flushing interruption within the

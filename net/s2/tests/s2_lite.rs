@@ -12,8 +12,7 @@ use std::time::{Duration, Instant};
 use gst::prelude::*;
 use s2_sdk::types::{
     AppendInput, AppendRecord, AppendRecordBatch, BasinName, CommandRecord, EnsureBasinInput,
-    EnsureStreamInput, FencingToken, ReadInput, ReadLimits, ReadStop, S2Config, S2Endpoints,
-    StreamName,
+    EnsureStreamInput, FencingToken, ReadInput, ReadStart, S2Config, S2Endpoints, StreamName,
 };
 use s2_testcontainers::{DEFAULT_ACCESS_TOKEN, S2Lite};
 
@@ -226,10 +225,9 @@ fn sink_source_round_trip_durability_metadata_and_command_rejection() {
 
     let records = runtime
         .block_on(
-            basin.stream(stream_name.clone()).read(
-                ReadInput::new()
-                    .with_stop(ReadStop::new().with_limits(ReadLimits::new().with_count(2))),
-            ),
+            basin
+                .stream(stream_name.clone())
+                .read(ReadInput::new(ReadStart::SeqNum(0)).with_count(2)),
         )
         .expect("reading sink output");
     assert_eq!(records.records.len(), 2);
@@ -402,10 +400,7 @@ fn sink_source_round_trip_durability_metadata_and_command_rejection() {
             client
                 .basin(destination_basin.clone())
                 .stream(destination_stream.clone())
-                .read(
-                    ReadInput::new()
-                        .with_stop(ReadStop::new().with_limits(ReadLimits::new().with_count(1))),
-                ),
+                .read(ReadInput::new(ReadStart::SeqNum(0)).with_count(1)),
         )
         .expect("reading relayed destination record");
     let relayed = relayed.records.first().expect("relayed destination record");
@@ -444,6 +439,30 @@ fn sink_source_round_trip_durability_metadata_and_command_rejection() {
         "s2sink rejects inconsistent command metadata before append"
     );
 
+    let tail_record = AppendRecord::new(b"after-command".to_vec()).expect("valid tail record");
+    let tail_batch = AppendRecordBatch::try_from_iter([tail_record]).expect("valid tail batch");
+    runtime
+        .block_on(basin.stream(stream_name.clone()).append(
+            AppendInput::new(tail_batch).with_fencing_token(
+                FencingToken::from_str("integration-fence").expect("valid fencing token"),
+            ),
+        ))
+        .expect("appending a record after the command");
+
+    let filtered_source = common::element("s2src");
+    configure(&filtered_source, &lite, &basin_name, &stream_name, &token);
+    filtered_source.set_property_from_str("start-mode", "sequence");
+    filtered_source.set_property("start-seq-num", 2_u64);
+    filtered_source.set_property("ignore-command-records", true);
+    let mut filtered_harness =
+        gst_check::Harness::with_element(&filtered_source, None, Some("src"));
+    filtered_harness.play();
+    let after_command = filtered_harness
+        .pull()
+        .expect("reading past a command record");
+    assert_eq!(body(&after_command), b"after-command");
+
+    drop(filtered_harness);
     drop(command_harness);
     drop(relay_harness);
     drop(source_harness);
@@ -485,12 +504,7 @@ fn eos_flush_stop_resumes_the_same_producer() {
                 client
                     .basin(basin_name.clone())
                     .stream(stream_name.clone())
-                    .read(
-                        ReadInput::new().with_stop(
-                            ReadStop::new()
-                                .with_limits(ReadLimits::new().with_count(usize::from(value) + 1)),
-                        ),
-                    ),
+                    .read(ReadInput::new(ReadStart::SeqNum(0)).with_count(u64::from(value) + 1)),
             )
             .expect("reading records acknowledged before EOS");
         assert_eq!(
@@ -538,10 +552,7 @@ fn normal_stop_drains_accepted_records() {
             client
                 .basin(basin_name.clone())
                 .stream(stream_name.clone())
-                .read(
-                    ReadInput::new()
-                        .with_stop(ReadStop::new().with_limits(ReadLimits::new().with_count(1))),
-                ),
+                .read(ReadInput::new(ReadStart::SeqNum(0)).with_count(1)),
         )
         .expect("reading record drained during normal stop");
     assert_eq!(records.records.len(), 1);
