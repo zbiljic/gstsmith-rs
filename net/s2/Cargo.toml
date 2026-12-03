@@ -30,7 +30,7 @@ gst-base = { workspace = true }
 s2-sdk = { version = "=0.47.0", default-features = false, features = ["rustls-ring"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "time"] }
 tokio-util = "0.7.20"
-url = "2.5.8"
+url = "2.5.9"
 
 [features]
 static = []

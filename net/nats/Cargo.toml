@@ -24,7 +24,8 @@ import_library = false
 requires_private = "gstreamer-1.0, gstreamer-base-1.0, gobject-2.0, glib-2.0, gmodule-2.0"
 
 [dependencies]
-async-nats = { version = "0.53.0", default-features = false, features = ["ring", "nkeys"] }
+# Use the NKeys security update from nats-io/nats.rs#1712 until it ships.
+async-nats = { git = "https://github.com/nats-io/nats.rs", rev = "02b7321afb10507a58d55127ef0aa73b072a4f48", default-features = false, features = ["ring", "nkeys", "native-certs"] }
 futures-util = "0.3.34"
 gst = { workspace = true }
 gst-base = { workspace = true }
