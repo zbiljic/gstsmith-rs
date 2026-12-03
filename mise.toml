@@ -1,5 +1,5 @@
 [tools]
-"cargo:cargo-c" = "0.10.26"
+"cargo:cargo-c" = "0.10.28"
 "cargo:cargo-deny" = "0.21.0"
 "cargo:cargo-sort" = "2.1.5"
 ruff = "0.17.6"
