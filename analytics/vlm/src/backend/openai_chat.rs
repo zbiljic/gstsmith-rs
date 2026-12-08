@@ -618,9 +618,7 @@ mod tests {
         reason = "the local trusted and untrusted TLS paths intentionally share one certificate/server fixture"
     )]
     fn https_trusted_local_ca_succeeds_and_untrusted_chain_fails() {
-        if rustls::crypto::CryptoProvider::get_default().is_none() {
-            let _install_result = rustls::crypto::ring::default_provider().install_default();
-        }
+        crate::backend::ensure_crypto_provider().expect("installing the TLS crypto provider");
         let mut ca_params =
             CertificateParams::new(Vec::<String>::new()).expect("constructing test CA parameters");
         ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);

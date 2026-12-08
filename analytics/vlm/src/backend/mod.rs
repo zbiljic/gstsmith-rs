@@ -80,6 +80,22 @@ pub(crate) enum BackendError {
     Response(&'static str),
 }
 
+#[expect(
+    deprecated,
+    reason = "Ring is the plugin's configured fallback when the host has no TLS provider"
+)]
+pub(crate) fn ensure_crypto_provider() -> Result<(), &'static str> {
+    if rustls::crypto::CryptoProvider::get_default().is_none()
+        && rustls::crypto::ring::default_provider()
+            .install_default()
+            .is_err()
+        && rustls::crypto::CryptoProvider::get_default().is_none()
+    {
+        return Err("failed to install the TLS crypto provider");
+    }
+    Ok(())
+}
+
 pub(crate) async fn generate(
     client: &Client,
     endpoint: Url,
