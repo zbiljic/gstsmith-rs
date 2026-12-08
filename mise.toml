@@ -1,6 +1,6 @@
 [tools]
 "cargo:cargo-c" = "0.10.28"
-"cargo:cargo-deny" = "0.22.2"
+"cargo:cargo-deny" = "0.22.3"
 "cargo:cargo-sort" = "2.1.5"
 ruff = "0.17.6"
 rust = { version = "1.100.1", profile = "minimal", components = [
