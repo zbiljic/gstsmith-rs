@@ -3,12 +3,6 @@
 version = 4
 
 [[package]]
-name = "adler2"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
-
-[[package]]
 name = "aho-corasick"
 version = "1.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1101,12 +1095,12 @@ dependencies = [
 
 [[package]]
 name = "flate2"
-version = "1.1.9"
+version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "843fba2746e448b37e26a819579957415c8cef339bf08564fe8b7ddbd959573c"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
  "crc32fast",
- "miniz_oxide",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -1698,9 +1692,9 @@ dependencies = [
 
 [[package]]
 name = "h2"
-version = "0.4.16"
+version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9f37a958b41b3b19ee2707c06439c0e9e547e847223eb791ecb0cb821c65e27"
+checksum = "b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -2414,16 +2408,6 @@ name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
-
-[[package]]
-name = "miniz_oxide"
-version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
-dependencies = [
- "adler2",
- "simd-adler32",
-]
 
 [[package]]
 name = "mio"
@@ -3573,15 +3557,14 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "s2-api"
-version = "0.52.0"
+version = "0.53.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afa87d2beaa08bff398085be0ac7791d245f2ed7720f97d8463b1b1629ab591c"
+checksum = "081630bd94aa877f51ef0c023e01de205c6ed0c5e04164e92177fe63665affa7"
 dependencies = [
  "base64ct",
  "bytes",
  "flate2",
  "futures-core",
- "futures-util",
  "http",
  "itertools 0.15.0",
  "jiff",
@@ -3598,9 +3581,9 @@ dependencies = [
 
 [[package]]
 name = "s2-common"
-version = "0.52.0"
+version = "0.53.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83ee51596599072bf98025fe3af52dec7b000c0db18be9f08e9530606e48eb65"
+checksum = "db69934faf52afdbeef412f04a766a812f02cc2197f0e5a3fec67ee82e3e7397"
 dependencies = [
  "base64ct",
  "bytes",
@@ -3617,12 +3600,11 @@ dependencies = [
 
 [[package]]
 name = "s2-sdk"
-version = "0.52.0"
+version = "0.53.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22116650a151d4aac4e7bc894186bea441a0b278784420fa498dff0022bf3a86"
+checksum = "476136b1d1ae7f49a4e63dc0dfb7d29519023cb1c854760f4b0fbcbdbb77661d"
 dependencies = [
  "async-stream",
- "async-trait",
  "base64ct",
  "bytes",
  "flate2",
@@ -3630,8 +3612,6 @@ dependencies = [
  "futures-util",
  "h2",
  "http",
- "http-body",
- "http-body-util",
  "hyper",
  "hyper-rustls",
  "hyper-util",
@@ -3658,9 +3638,9 @@ dependencies = [
 
 [[package]]
 name = "s2-testcontainers"
-version = "0.52.0"
+version = "0.53.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68ba9a0599f0efd65cb5ed3d91363d779676b72cad718337640f9b0c985ab6a1"
+checksum = "e1761e30f0fa4be500e8d5a68a3dfcb66491598565ee0717c9e736d749d814d7"
 dependencies = [
  "reqwest",
  "s2-sdk",
@@ -5286,6 +5266,12 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
 
 [[package]]
 name = "zmij"
