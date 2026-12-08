@@ -11,7 +11,7 @@ use gst::prelude::*;
 use gst::subclass::prelude::*;
 use gst_base::prelude::*;
 use gst_base::subclass::prelude::*;
-use s2_sdk::producer::{ProducerConfig, RecordSubmitTicket};
+use s2_sdk::producer::{ProducerConfig, RecordTicket};
 use s2_sdk::types::{AppendRecord, AppendRetryPolicy};
 use tokio_util::sync::CancellationToken;
 
@@ -468,11 +468,6 @@ impl ElementImpl for S2Sink {
 impl BaseSinkImpl for S2Sink {
     fn start(&self) -> Result<(), gst::ErrorMessage> {
         let settings = self.settings().clone();
-        let append_policy: AppendRetryPolicy = settings.append_retry_policy.into();
-        let connection = settings
-            .connection
-            .validate(append_policy)
-            .map_err(Self::settings_error)?;
         let mut producer = ProducerConfig::new()
             .with_linger(Duration::from_nanos(settings.batch_linger))
             .with_max_batch_records(
@@ -484,6 +479,14 @@ impl BaseSinkImpl for S2Sink {
             .with_max_unacked_bytes(
                 usize::try_from(settings.max_unacked_bytes).map_err(Self::settings_error)?,
             );
+        producer.validate().map_err(|_error| {
+            Self::settings_error("max-unacked-bytes must be at least twice batch-max-bytes")
+        })?;
+        let append_policy: AppendRetryPolicy = settings.append_retry_policy.into();
+        let connection = settings
+            .connection
+            .validate(append_policy)
+            .map_err(Self::settings_error)?;
         if let Some(token) = load_fencing_token(settings.fencing_token_file.as_deref())
             .map_err(Self::settings_error)?
         {
@@ -564,18 +567,18 @@ impl BaseSinkImpl for S2Sink {
         let map = buffer
             .map_readable()
             .map_err(|error| self.render_error(format!("failed to map input buffer: {error}")))?;
-        let mut record =
-            AppendRecord::new(map.as_slice().to_vec()).map_err(|error| self.render_error(error))?;
+        let mut record = AppendRecord::new(map.as_slice().to_vec());
         if let Some(envelope) = envelope.as_ref() {
-            record = record
-                .with_headers(
-                    meta::regular_headers(envelope).map_err(|error| self.render_error(error))?,
-                )
-                .map_err(|error| self.render_error(error))?;
+            record = record.with_headers(
+                meta::regular_headers(envelope).map_err(|error| self.render_error(error))?,
+            );
             if settings.preserve_timestamp {
                 record = record.with_timestamp(envelope.timestamp);
             }
         }
+        record
+            .validate()
+            .map_err(|error| self.render_error(error))?;
 
         let shared = {
             let state = self.state();
@@ -649,7 +652,7 @@ async fn append_worker(config: WorkerConfig, shared: Arc<SharedQueue>) -> Result
     let producer = stream
         .producer(config.producer)
         .map_err(|error| sanitized_error(&error))?;
-    let mut tickets = FuturesUnordered::<RecordSubmitTicket>::new();
+    let mut tickets = FuturesUnordered::<RecordTicket>::new();
 
     loop {
         let (record, accepting, drain) = {
@@ -779,7 +782,7 @@ mod tests {
     use super::*;
 
     fn record(value: u8) -> AppendRecord {
-        AppendRecord::new(vec![value]).expect("valid test record")
+        AppendRecord::new(vec![value])
     }
 
     fn filled_queue() -> Arc<SharedQueue> {

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use gst::prelude::*;
 use s2_sdk::types::{
-    AppendInput, AppendRecord, AppendRecordBatch, BasinName, CommandRecord, EnsureBasinInput,
-    EnsureStreamInput, FencingToken, ReadInput, ReadStart, S2Config, S2Endpoints, StreamName,
+    AppendInput, AppendRecord, BasinName, CommandRecord, EnsureBasinInput, EnsureStreamInput,
+    FencingToken, ReadInput, ReadStart, S2Config, S2Endpoints, StreamName, TlsConfig,
 };
 use s2_testcontainers::{DEFAULT_ACCESS_TOKEN, S2Lite};
 
@@ -23,13 +23,20 @@ fn runtime() -> tokio::runtime::Runtime {
         .expect("creating S2 Lite test runtime")
 }
 
+fn start_lite(runtime: &tokio::runtime::Runtime) -> S2Lite {
+    // The S2 Lite image has its own release cadence.
+    runtime
+        .block_on(S2Lite::start_with(include_str!("s2-lite-image-tag").trim()))
+        .expect("starting S2 Lite")
+}
+
 fn client(runtime: &tokio::runtime::Runtime, lite: &S2Lite) -> s2_sdk::S2 {
     let _runtime_guard = runtime.enter();
     // Use the plugin's SDK so testcontainers can depend on a different SDK version.
-    let endpoints = S2Endpoints::for_endpoint(lite.endpoint()).expect("valid S2 Lite endpoint");
+    let endpoints = S2Endpoints::single(lite.endpoint()).expect("valid S2 Lite endpoint");
     s2_sdk::S2::new(
         S2Config::new(DEFAULT_ACCESS_TOKEN)
-            .with_rustls_ring_crypto_provider()
+            .with_tls(TlsConfig::new().with_ring_crypto_provider())
             .with_endpoints(endpoints),
     )
     .expect("S2 Lite client using the plugin's SDK")
@@ -196,7 +203,7 @@ fn pull_from(
 fn sink_source_round_trip_durability_metadata_and_command_rejection() {
     common::init();
     let runtime = runtime();
-    let lite = runtime.block_on(S2Lite::start()).expect("starting S2 Lite");
+    let lite = start_lite(&runtime);
     let client = client(&runtime, &lite);
     let (basin_name, stream_name) = unique_names("roundtrip");
     runtime
@@ -301,17 +308,11 @@ fn sink_source_round_trip_durability_metadata_and_command_rejection() {
         [] as [u8; 0]
     );
 
-    let command = AppendRecord::from(CommandRecord::fence(
+    let command = CommandRecord::fence(
         FencingToken::from_str("integration-fence").expect("valid fencing token"),
-    ));
-    let command_batch =
-        AppendRecordBatch::try_from_iter([command]).expect("valid command record batch");
+    );
     runtime
-        .block_on(
-            basin
-                .stream(stream_name.clone())
-                .append(AppendInput::new(command_batch)),
-        )
+        .block_on(basin.stream(stream_name.clone()).append(command))
         .expect("appending command record");
 
     let source = common::element("s2src");
@@ -439,11 +440,10 @@ fn sink_source_round_trip_durability_metadata_and_command_rejection() {
         "s2sink rejects inconsistent command metadata before append"
     );
 
-    let tail_record = AppendRecord::new(b"after-command".to_vec()).expect("valid tail record");
-    let tail_batch = AppendRecordBatch::try_from_iter([tail_record]).expect("valid tail batch");
+    let tail_record = AppendRecord::new(b"after-command".as_slice());
     runtime
         .block_on(basin.stream(stream_name.clone()).append(
-            AppendInput::new(tail_batch).with_fencing_token(
+            AppendInput::new([tail_record]).with_fencing_token(
                 FencingToken::from_str("integration-fence").expect("valid fencing token"),
             ),
         ))
@@ -477,7 +477,7 @@ fn eos_flush_stop_resumes_the_same_producer() {
     common::init();
     let runtime = runtime();
     let _runtime_guard = runtime.enter();
-    let lite = runtime.block_on(S2Lite::start()).expect("starting S2 Lite");
+    let lite = start_lite(&runtime);
     let client = client(&runtime, &lite);
     let (basin_name, stream_name) = unique_names("eos-resume");
     ensure_stream(&runtime, &client, &basin_name, &stream_name);
@@ -532,7 +532,7 @@ fn eos_flush_stop_resumes_the_same_producer() {
 fn normal_stop_drains_accepted_records() {
     common::init();
     let runtime = runtime();
-    let lite = runtime.block_on(S2Lite::start()).expect("starting S2 Lite");
+    let lite = start_lite(&runtime);
     let client = client(&runtime, &lite);
     let (basin_name, stream_name) = unique_names("normal-stop");
     ensure_stream(&runtime, &client, &basin_name, &stream_name);
@@ -568,7 +568,7 @@ fn normal_stop_drains_accepted_records() {
 fn idle_tail_source_cancellation_is_bounded() {
     common::init();
     let runtime = runtime();
-    let lite = runtime.block_on(S2Lite::start()).expect("starting S2 Lite");
+    let lite = start_lite(&runtime);
     let client = client(&runtime, &lite);
     let (basin_name, stream_name) = unique_names("idle");
     runtime
@@ -634,7 +634,7 @@ fn idle_tail_source_cancellation_is_bounded() {
 fn append_precondition_failures_are_terminal() {
     common::init();
     let runtime = runtime();
-    let lite = runtime.block_on(S2Lite::start()).expect("starting S2 Lite");
+    let lite = start_lite(&runtime);
     let client = client(&runtime, &lite);
     let token = token_file("preconditions");
 

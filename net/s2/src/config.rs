@@ -5,12 +5,10 @@ use std::time::Duration;
 
 use gst::glib;
 use gst::prelude::*;
-use s2_sdk::error::{
-    AppendSessionError, ReadError, ReadSessionError, RequestError, ServerError, ValidationError,
-};
+use s2_sdk::error::{AppendError, ReadError, RequestError, ServerError, ValidationError};
 use s2_sdk::types::{
-    AccountEndpoint, AppendRetryPolicy, BasinEndpoint, BasinName, Compression, FencingToken,
-    RetryConfig, S2Config, S2Endpoints, StreamName,
+    AppendRetryPolicy, BasinName, Compression, FencingToken, RetryConfig, S2Config, S2Endpoints,
+    StreamName, TlsConfig,
 };
 use url::{Host, Url};
 
@@ -261,7 +259,7 @@ impl ConnectionSettings {
             .with_max_base_delay(Duration::from_nanos(self.retry_max_delay))
             .with_append_retry_policy(append_policy);
         let mut s2 = S2Config::new(token)
-            .with_rustls_ring_crypto_provider()
+            .with_tls(TlsConfig::new().with_ring_crypto_provider())
             .with_connection_timeout(Duration::from_nanos(self.connection_timeout))
             .with_request_timeout(Duration::from_nanos(self.request_timeout))
             .with_retry(retry)
@@ -319,12 +317,9 @@ fn validate_endpoints(
 ) -> Result<S2Endpoints, String> {
     validate_endpoint_policy(account, allow_insecure_endpoints)?;
     validate_endpoint_policy(basin, allow_insecure_endpoints)?;
-    let account = AccountEndpoint::new(account)
-        .map_err(|_parse_error| "account-endpoint is invalid".to_owned())?;
-    let basin =
-        BasinEndpoint::new(basin).map_err(|_parse_error| "basin-endpoint is invalid".to_owned())?;
-    S2Endpoints::new(account, basin)
-        .map_err(|_parse_error| "account-endpoint and basin-endpoint schemes must match".to_owned())
+    S2Endpoints::new(account, basin).map_err(|_parse_error| {
+        "account-endpoint and basin-endpoint must be valid and use the same scheme".to_owned()
+    })
 }
 
 fn validate_endpoint_policy(endpoint: &str, allow_insecure_endpoints: bool) -> Result<(), String> {
@@ -447,27 +442,17 @@ impl SanitizedS2Error for ReadError {
         match self {
             Self::Server(error) => error.sanitized_message(),
             Self::Validation(error) => error.sanitized_message(),
+            Self::ReadUnwritten(error) => format!(
+                "S2 read started beyond the current tail at sequence {}",
+                error.tail.seq_num
+            ),
+            Self::Timeout(_) => "S2 read timed out".to_owned(),
             _ => "S2 read failed".to_owned(),
         }
     }
 }
 
-impl SanitizedS2Error for ReadSessionError {
-    fn sanitized_message(&self) -> String {
-        match self {
-            Self::Server(error) => error.sanitized_message(),
-            Self::Validation(error) => error.sanitized_message(),
-            Self::ReadUnwritten(error) => format!(
-                "S2 read started beyond the current tail at sequence {}",
-                error.tail.seq_num
-            ),
-            Self::Timeout(_) => "S2 read session timed out".to_owned(),
-            _ => "S2 read session failed".to_owned(),
-        }
-    }
-}
-
-impl SanitizedS2Error for AppendSessionError {
+impl SanitizedS2Error for AppendError {
     fn sanitized_message(&self) -> String {
         match self {
             Self::Server(error) => error.sanitized_message(),
@@ -574,7 +559,7 @@ mod tests {
             .expect_err("the SDK contract rejects mixed endpoint schemes");
         assert_eq!(
             error,
-            "account-endpoint and basin-endpoint schemes must match"
+            "account-endpoint and basin-endpoint must be valid and use the same scheme"
         );
     }
 }

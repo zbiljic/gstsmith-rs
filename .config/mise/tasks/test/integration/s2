@@ -8,8 +8,8 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-s2_image_tag=$(sed -n 's/^s2-testcontainers = "=\([^"]*\)"$/\1/p' net/s2/Cargo.toml)
-: "${s2_image_tag:?Could not read the pinned s2-testcontainers version}"
+s2_image_tag=$(cat net/s2/tests/s2-lite-image-tag)
+: "${s2_image_tag:?Could not read the pinned S2 Lite image tag}"
 
 for attempt in 1 2 3; do
   docker pull "ghcr.io/s2-streamstore/s2:$s2_image_tag" && break

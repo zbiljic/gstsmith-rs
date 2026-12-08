@@ -8,7 +8,6 @@ use gst::subclass::prelude::*;
 use gst_base::prelude::*;
 use gst_base::subclass::base_src::CreateSuccess;
 use gst_base::subclass::prelude::*;
-use s2_sdk::read_session::ReadSessionConfig;
 use s2_sdk::types::{AppendRetryPolicy, ReadInput, ReadStart, SequencedRecord};
 use tokio_util::sync::CancellationToken;
 
@@ -597,7 +596,7 @@ async fn read_worker(
         validate_start_against_tail(input.start(), tail.seq_num, tail.timestamp)?;
     }
     let mut session = stream
-        .read_batch_session(input, ReadSessionConfig::new())
+        .read_batch_session(input)
         .map_err(|error| sanitized_error(&error))?;
     loop {
         let batch = tokio::select! {
@@ -609,7 +608,7 @@ async fn read_worker(
         };
         let batch = batch.map_err(|error| sanitized_error(&error))?;
         for record in batch.records {
-            if ignore_command_records && record.is_command_record() {
+            if ignore_command_records && record.is_command() {
                 continue;
             }
             tokio::select! {

@@ -50,7 +50,7 @@ pub fn attach_record(
             stream: stream.to_owned(),
             seq_num: record.seq_num,
             timestamp: record.timestamp,
-            is_command: record.is_command_record(),
+            is_command: record.is_command(),
             headers,
         },
     )

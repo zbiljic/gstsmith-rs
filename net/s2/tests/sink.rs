@@ -22,6 +22,32 @@ fn sink_rejects_invalid_settings_before_networking() {
 }
 
 #[test]
+fn sink_rejects_unacked_limit_below_twice_the_batch_limit() {
+    let sink = common::element("s2sink");
+    sink.set_property("max-unacked-bytes", 1_048_576_u32);
+    let pipeline = gst::Pipeline::new();
+    pipeline.add(&sink).expect("adding S2 sink");
+    let bus = pipeline.bus().expect("pipeline bus");
+
+    assert_eq!(
+        pipeline.set_state(gst::State::Paused),
+        Err(gst::StateChangeError)
+    );
+    let message = bus
+        .timed_pop_filtered(gst::ClockTime::SECOND, &[gst::MessageType::Error])
+        .expect("invalid settings error");
+    assert!(matches!(
+        message.view(),
+        gst::MessageView::Error(error) if error.debug().is_some_and(|detail| {
+            detail.contains("max-unacked-bytes must be at least twice batch-max-bytes")
+        })
+    ));
+    pipeline
+        .set_state(gst::State::Null)
+        .expect("returning pipeline to NULL");
+}
+
+#[test]
 fn sink_append_controls_round_trip() {
     let sink = common::element("s2sink");
     sink.set_property("batch-linger", 0_u64);

@@ -221,7 +221,7 @@ delivery and resume semantics.
 | `batch-linger` | `5000000` (5 ms) | Nanoseconds, `0..=u64::MAX` | `NULL`/`READY` | Maximum producer wait for accumulating an append batch |
 | `batch-max-records` | `1000` | Records, `1..=1000` | `NULL`/`READY` | Maximum record count in one S2 append batch |
 | `batch-max-bytes` | `1048576` (1 MiB) | Metered bytes, `8..=1048576` | `NULL`/`READY` | Maximum metered size of one S2 append batch |
-| `max-unacked-bytes` | `5242880` (5 MiB) | Metered bytes, `1048576..=u32::MAX` | `NULL`/`READY` | Bounds producer data submitted but not yet acknowledged by S2 |
+| `max-unacked-bytes` | `5242880` (5 MiB) | Metered bytes, `1048576..=u32::MAX` | `NULL`/`READY` | Bounds unacknowledged producer data. Must be at least twice `batch-max-bytes` |
 | `append-retry-policy` | `no-side-effects` | Enum: `no-side-effects`, `all` | `NULL`/`READY` | `no-side-effects` fails ambiguous appends; `all` may retry them and can create duplicate records |
 | `fencing-token-file` | unset (`null`) | File path | `NULL`/`READY` | Loads an optional S2 fencing-token append precondition at startup |
 | `match-seq-num-enabled` | `false` | Boolean | `NULL`/`READY` | Applies `match-seq-num` as an initial append precondition only when enabled |
