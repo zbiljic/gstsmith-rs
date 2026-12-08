@@ -683,7 +683,7 @@ impl BaseTransformImpl for VlmAnalysis {
     fn start(&self) -> Result<(), gst::ErrorMessage> {
         let settings = self.settings().clone();
         let config = validate_settings(&settings).map_err(Self::settings_error)?;
-        ensure_crypto_provider().map_err(Self::settings_error)?;
+        backend::ensure_crypto_provider().map_err(Self::settings_error)?;
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()
@@ -895,18 +895,6 @@ fn validate_response_schema(
         return Err("response-schema must be an object with root type object");
     }
     Ok(Some(schema))
-}
-
-fn ensure_crypto_provider() -> Result<(), &'static str> {
-    if rustls::crypto::CryptoProvider::get_default().is_none()
-        && rustls::crypto::ring::default_provider()
-            .install_default()
-            .is_err()
-        && rustls::crypto::CryptoProvider::get_default().is_none()
-    {
-        return Err("failed to install the TLS crypto provider");
-    }
-    Ok(())
 }
 
 fn is_loopback_host(url: &reqwest::Url) -> bool {
