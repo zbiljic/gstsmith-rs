@@ -50,7 +50,7 @@ gst-check = { workspace = true }
 http-body-util = "0.1.5"
 hyper = { version = "1.13.0", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
-rcgen = "0.14.11"
+rcgen = "0.14.12"
 tempfile = "3.27.0"
 tokio-rustls = "0.26.6"
 
