@@ -28,7 +28,7 @@ bytes = "1.12.2"
 gst = { workspace = true }
 http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["http1", "server"] }
-hyper-util = { version = "0.1.21", features = ["tokio"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
 papaya = "0.2.5"
 parking_lot = "0.13.0"
 prometheus-client = "0.26.0"
