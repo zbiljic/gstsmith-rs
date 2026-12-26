@@ -471,15 +471,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5"
 
 [[package]]
-name = "castaway"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dec551ab6e7578819132c713a93c022a05d60159dc86e7a7050223577484c55a"
-dependencies = [
- "rustversion",
-]
-
-[[package]]
 name = "cc"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -608,20 +599,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "compact_str"
-version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79fcda08c33bb58b97008b2cdada6622500e949e060f5913361763121abd2416"
-dependencies = [
- "castaway",
- "cfg-if",
- "itoa",
- "serde",
- "static_assertions",
- "zmij",
-]
-
-[[package]]
 name = "core-foundation"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -655,15 +632,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8b2a41393f66f16b0823bb79094d54ac5fbd34ab292ddafb9a0456ac9f87d201"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "crc32fast"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9481c1c90cbf2ac953f07c8d4a58aa3945c425b7185c9154d67a65e4230da511"
-dependencies = [
- "cfg-if",
 ]
 
 [[package]]
@@ -1091,16 +1059,6 @@ checksum = "35f6839d7b3b98adde531effaf34f0c2badc6f4735d26fe74709d8e513a96ef3"
 dependencies = [
  "bitflags",
  "rustc_version",
-]
-
-[[package]]
-name = "flate2"
-version = "1.1.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
-dependencies = [
- "crc32fast",
- "zlib-rs",
 ]
 
 [[package]]
@@ -3479,13 +3437,12 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "s2-api"
-version = "0.55.0"
+version = "0.58.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8095c363230e7d85782d1639ea94690ed892b4543ece81ae048a7cb40802fa78"
+checksum = "40d9937387e1d1cd35f2d08cb82157a7c4d1f3537ac0893e8ef9116fcb073a5d"
 dependencies = [
  "base64ct",
  "bytes",
- "flate2",
  "futures-core",
  "http",
  "itertools 0.15.0",
@@ -3503,33 +3460,31 @@ dependencies = [
 
 [[package]]
 name = "s2-common"
-version = "0.55.0"
+version = "0.58.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e58e4d23b88af4796ca149254d4f01e60e6ed107e719486d9f6f878863042f0"
+checksum = "5bbfaa9387e2429f884bc61c4ed15382101cd12fabcaf144dfe500e7778f6707"
 dependencies = [
  "base64ct",
  "bytes",
- "compact_str",
  "enumset",
  "http",
  "jiff",
- "rand",
  "secrecy",
  "serde",
+ "smol_str",
  "strum",
  "thiserror",
 ]
 
 [[package]]
 name = "s2-sdk"
-version = "0.55.0"
+version = "0.58.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5630e636e9dec38807225cf043aa34b9a47a43d932ac83e1d51b0a5160748fa7"
+checksum = "14e2e6becc523cc95a1c525a0142b27389bc6e02aff41c96b26dd9590a3f756a"
 dependencies = [
  "async-stream",
  "base64ct",
  "bytes",
- "flate2",
  "futures-core",
  "futures-util",
  "h2",
@@ -3555,14 +3510,13 @@ dependencies = [
  "tracing",
  "urlencoding",
  "uuid",
- "zstd",
 ]
 
 [[package]]
 name = "s2-testcontainers"
-version = "0.55.0"
+version = "0.60.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12c8851aeeb3b1ee284a1154066bddcf956a53c3876aab8761abb3233682113c"
+checksum = "9dc5dbd51b621fc3aa6e239d7f64827083037c39755eeb4acb9a680a1bf2c4ef"
 dependencies = [
  "s2-sdk",
  "testcontainers",
@@ -3842,6 +3796,16 @@ name = "smallvec"
 version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
+
+[[package]]
+name = "smol_str"
+version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eeb7109d23f319619d4cc0de5464613c8b7b1a09db2774a58101459cf6be2f10"
+dependencies = [
+ "borsh",
+ "serde_core",
+]
 
 [[package]]
 name = "socket2"
@@ -5187,12 +5151,6 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
-
-[[package]]
-name = "zlib-rs"
-version = "0.6.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
 
 [[package]]
 name = "zmij"
